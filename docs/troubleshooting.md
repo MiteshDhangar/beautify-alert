@@ -17,7 +17,7 @@ The alert never reached the plugin.
 
 1. **Is the alert routed to Beautify Alert?** Check the rule's contact point, or the notification policy that matches it (Alerting, Notification policies). The policy's matchers must match the alert's labels.
 2. **Did Grafana send it?** Open Alerting, Contact points, **Beautify Alert**, and click **Test**. If Grafana reports an error:
-   - `401 Unauthorized`: the token is wrong or was deleted. On the Setup page, click **Reconnect with a new token**.
+   - `401 Unauthorized`: the token is wrong or was deleted. On the Setup page, click **Reconnect with a new token**. It replaces the token in the contact point and deletes the service account's old tokens.
    - `403 Forbidden`: the service account needs the Editor role.
    - `404 Not Found`: the plugin is not enabled, or the URL is wrong. It must end with `/api/plugins/prudentbee939-beautifyalert-app/resources/alert`.
    - Connection refused or timeout: the Grafana server cannot reach the URL. Use `http://localhost:3000/...` (or your sub-path) on the Setup page.
@@ -34,6 +34,7 @@ The alert never reached the plugin.
 | `did not answer like an SMTP server` | The host and port reach something that is not an SMTP server, such as a database or web server. Check both. |
 | `refused this many recipients` | The provider limits recipients per email. Lower **Max recipients per email** on the Configuration page. |
 | `outside the allowed domains` | The recipient's domain is not in **Allowed recipient domains**. |
+| `not a default or template recipient` | No allowed domains are set, so emails only go to the default recipients and saved templates' recipients. An Admin can add the domain to **Allowed recipient domains**. |
 | `over the limit of N emails per notification` | One notification named more recipient lists than **Max emails per notification**. Raise it, or group recipients into fewer lists. |
 | `rejected the username or password`, `535` | Wrong login. Gmail and Microsoft 365 need an app password; SendGrid's username is `apikey`. |
 | `certificate could not be verified`, `x509` | The certificate does not match the host name, or it is self-signed or from a private CA. Use the host name on the certificate, or paste the server's certificate (or its CA) as the **Trusted certificate**. To get it: `openssl s_client -connect smtp.example.com:465 -showcerts </dev/null` (add `-starttls smtp` for port 587) and copy the `BEGIN CERTIFICATE` block. |

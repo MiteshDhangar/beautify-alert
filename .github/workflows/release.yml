@@ -24,10 +24,10 @@ jobs:
       - uses: grafana/plugin-actions/build-plugin@build-plugin/v1.2.0
         with:
           node-version: '24'
-          go-version: '1.26.11'
+          go-version: '1.26.12'
           # Signed build provenance, checked by the plugin validator and the catalog review.
           attestation: true
-          # Signing: leave this commented for the first catalog submission. After Grafana
-          # approves the plugin, save an Access Policy token (scope plugins:write) as the
-          # repository secret GRAFANA_ACCESS_POLICY_TOKEN and uncomment the next line.
-          # policy_token: ${{ secrets.GRAFANA_ACCESS_POLICY_TOKEN }}
+          # Signs the plugin with the community signature, using an Access Policy token
+          # (realm prudentbee939, scope plugins:write) saved as the repository secret
+          # GRAFANA_ACCESS_POLICY_TOKEN.
+          policy_token: ${{ secrets.GRAFANA_ACCESS_POLICY_TOKEN }}

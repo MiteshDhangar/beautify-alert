@@ -211,11 +211,7 @@ func (a *App) handleTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer releaseRenderSlot()
-	caller := notify.Caller{}
-	if u := backend.UserFromContext(r.Context()); u != nil {
-		caller = notify.Caller{Email: u.Email, Admin: roleRank[u.Role] >= roleRank["Admin"]}
-	}
-	entry, err := a.svc(r).SendTest(r.Context(), req.Template, config.SplitAddresses(req.To), caller)
+	entry, err := a.svc(r).SendTest(r.Context(), req.Template, config.SplitAddresses(req.To), callerOf(r))
 	if err != nil {
 		var te *templates.Error
 		status := http.StatusBadGateway
@@ -247,7 +243,7 @@ func (a *App) handleHistoryEntry(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) handleResend(w http.ResponseWriter, r *http.Request) {
-	entry, err := a.svc(r).Resend(r.Context(), r.PathValue("id"))
+	entry, err := a.svc(r).Resend(r.Context(), r.PathValue("id"), callerOf(r))
 	if err != nil {
 		status := http.StatusBadGateway
 		if errors.Is(err, notify.ErrNotResendable) {
@@ -328,4 +324,13 @@ func security(s config.SMTP) string {
 		return config.SecurityStartTLS
 	}
 	return s.Security
+}
+
+// callerOf returns the signed-in user as a notify.Caller.
+func callerOf(r *http.Request) notify.Caller {
+	u := backend.UserFromContext(r.Context())
+	if u == nil {
+		return notify.Caller{}
+	}
+	return notify.Caller{Email: u.Email, Admin: roleRank[u.Role] >= roleRank["Admin"]}
 }

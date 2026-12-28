@@ -103,7 +103,9 @@ func TestAlertUsesNamedTemplateAndThreads(t *testing.T) {
 
 func TestAlertQueryOverrides(t *testing.T) {
 	f := &fakeSender{}
-	a := newTestApp(testSettings(), f)
+	s := testSettings()
+	s.AllowedRecipientDomains = "x.com"
+	a := newTestApp(s, f)
 	rec := call(t, a, "Editor", http.MethodPost, "/alert?template=payments&to=cto@x.com", alert.Sample(time.Now()))
 	if rec.status != http.StatusOK || f.sent[0].To[0] != "cto@x.com" || !strings.HasPrefix(f.sent[0].Subject, "Payments") {
 		t.Errorf("status %d sent %+v", rec.status, f.sent)

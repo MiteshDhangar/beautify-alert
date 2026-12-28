@@ -26,7 +26,7 @@ apps:
         templateLabel: email_template
         recipientsLabel: email_to
       threading: true
-      allowedRecipientDomains: example.com   # optional; empty allows any domain
+      allowedRecipientDomains: example.com   # empty: only default and template recipients
       templates:
         - name: payments
           description: Finance team

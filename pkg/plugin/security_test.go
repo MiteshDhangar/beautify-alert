@@ -127,7 +127,9 @@ func TestRenderSlotsReturnBusy(t *testing.T) {
 
 func TestOneNotificationSendsAtMostTheEmailLimit(t *testing.T) {
 	f := &fakeSender{}
-	a := newTestApp(testSettings(), f)
+	s := testSettings()
+	s.AllowedRecipientDomains = "x.com"
+	a := newTestApp(s, f)
 	var alerts []map[string]any
 	for i := 0; i < 300; i++ {
 		alerts = append(alerts, map[string]any{"status": "firing", "fingerprint": string(rune('a'+i%26)) + strings.Repeat("x", i),

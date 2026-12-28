@@ -33,8 +33,9 @@ function defaultWebhookUrl() {
 
 /**
  * Creates (or updates) the webhook contact point that sends alerts to the
- * plugin, with a fresh token of a dedicated Editor service account. Runs with
- * the signed-in admin's session.
+ * plugin, with a fresh token of a dedicated Editor service account, then
+ * deletes the account's older tokens so only the one in use stays valid.
+ * Runs with the signed-in admin's session.
  */
 async function connect(url: string, existing?: ContactPoint) {
   const found = await grafanaApi.findServiceAccount(SERVICE_ACCOUNT_NAME);
@@ -50,10 +51,28 @@ async function connect(url: string, existing?: ContactPoint) {
     disableResolveMessage: false,
     settings: { url, httpMethod: 'POST', authorization_scheme: 'Bearer', authorization_credentials: token.key },
   };
-  if (existing) {
-    await grafanaApi.updateContactPoint(existing.uid, { ...body, uid: existing.uid });
-  } else {
-    await grafanaApi.createContactPoint(body);
+  try {
+    if (existing) {
+      await grafanaApi.updateContactPoint(existing.uid, { ...body, uid: existing.uid });
+    } else {
+      await grafanaApi.createContactPoint(body);
+    }
+  } catch (e) {
+    // The contact point still uses the old token: keep it, drop the new one.
+    await grafanaApi.deleteToken(sa.id, token.id).catch(() => undefined);
+    throw e;
+  }
+  // The contact point now uses the new token. Older tokens of this service
+  // account would stay valid forever, so delete them.
+  const old = (await grafanaApi.listTokens(sa.id)).filter((t) => t.id !== token.id);
+  const failed: string[] = [];
+  for (const t of old) {
+    await grafanaApi.deleteToken(sa.id, t.id).catch(() => failed.push(t.name));
+  }
+  if (failed.length > 0) {
+    throw new Error(
+      `Connected, but could not delete the old token ${failed.join(', ')} of the ${SERVICE_ACCOUNT_NAME} service account. Delete it under Administration, Users and access, Service accounts.`
+    );
   }
 }
 
@@ -69,7 +88,14 @@ export default function SetupPage() {
     () =>
       grafanaApi
         .contactPoints()
-        .then(setPoints)
+        .then((ps) => {
+          setPoints(ps);
+          // Reconnecting keeps the URL the contact point already uses.
+          const current = ps.find((p) => p.name === CONTACT_POINT_NAME && p.type === 'webhook')?.settings?.url;
+          if (typeof current === 'string' && current.includes(webhookPath())) {
+            setUrl(current);
+          }
+        })
         .catch((e: Error) => {
           setResult({ ok: false, text: `Could not read contact points: ${e.message}` });
           setPoints([]);
@@ -139,7 +165,7 @@ export default function SetupPage() {
             <Text color="secondary">
               Grafana sends alerts to this plugin through a webhook contact point. This creates a service account named{' '}
               <code>{SERVICE_ACCOUNT_NAME}</code> with the Editor role, a token for it, and the contact point{' '}
-              <code>{CONTACT_POINT_NAME}</code>.
+              <code>{CONTACT_POINT_NAME}</code>. Reconnecting creates a new token and deletes the old ones.
             </Text>
             {connected && <Text color="secondary">Connected through: {ours.map((p) => p.name).join(', ')}.</Text>}
             <Field

@@ -49,6 +49,8 @@ A notification with four alerts:
 
 Several recipients: `email_to=ops@example.com, dba@example.com`. Addresses that are not valid are skipped with a warning in the delivery log.
 
+Addresses in `email_to` or `?to=` must be allowed: in **Allowed recipient domains** on the Configuration page, or, while that is empty, one of the default recipients or a saved template's recipients. Others are skipped with a warning. See [limits](configuration.md#limits).
+
 ### Webhook URL overrides
 
 `?template=` and `?to=` on the contact point's URL apply to every alert sent through that contact point. Use them to make a second contact point with a fixed layout or audience:

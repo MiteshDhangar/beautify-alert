@@ -102,19 +102,49 @@ func (s *Service) overLimit(rest []routing.Email, limit int) EmailResult {
 	return EmailResult{ID: entry.ID, Template: rest[0].Template, TemplateFound: true, Alerts: alerts, Error: err.Error()}
 }
 
-// allowedRecipients drops recipients outside the allowed domains and caps
-// how many one email has, with a warning for each.
-func (s *Service) allowedRecipients(valid []string) (kept []string, warnings []string) {
+// knownRecipient reports whether addr is one of the default recipients or a
+// saved template's recipients: addresses an Admin chose.
+func (s *Service) knownRecipient(addr string) bool {
+	key := strings.ToLower(strings.TrimSpace(addr))
+	known := config.SplitAddresses(s.Settings.DefaultRecipients)
+	for _, t := range s.Settings.Templates {
+		known = append(known, config.SplitAddresses(t.Recipients)...)
+	}
+	for _, k := range known {
+		if strings.ToLower(k) == key {
+			return true
+		}
+	}
+	return false
+}
+
+// allowedRecipients keeps the recipients an email may go to and caps how
+// many one email has, with a warning for each address dropped. When an Admin
+// set allowed recipient domains, those decide. Until then only known
+// recipients (default and template recipients) receive email, so whoever can
+// post alerts, or set an email_to label, cannot email arbitrary addresses.
+// also, if set, allows more addresses when no domains are set, such as a
+// test email to the caller's own address.
+func (s *Service) allowedRecipients(valid []string, also func(string) bool) (kept []string, warnings []string) {
+	domains := len(s.Settings.AllowedDomains()) > 0
 	var blocked []string
 	for _, a := range valid {
-		if s.Settings.DomainAllowed(a) {
+		ok := s.Settings.DomainAllowed(a)
+		if !domains {
+			ok = s.knownRecipient(a) || (also != nil && also(a))
+		}
+		if ok {
 			kept = append(kept, a)
 		} else {
 			blocked = append(blocked, a)
 		}
 	}
-	if len(blocked) > 0 {
+	switch {
+	case len(blocked) == 0:
+	case domains:
 		warnings = append(warnings, fmt.Sprintf("skipped recipient outside the allowed domains: %s", strings.Join(quoteAll(blocked), ", ")))
+	default:
+		warnings = append(warnings, fmt.Sprintf("skipped recipient that is not a default or template recipient: %s. An Admin can allow more addresses with \"Allowed recipient domains\" on the Configuration page", strings.Join(quoteAll(blocked), ", ")))
 	}
 	if limit := orDefault(s.Settings.MaxRecipientsPerEmail, config.DefaultMaxRecipientsPerEmail); len(kept) > limit {
 		warnings = append(warnings, fmt.Sprintf("sent to the first %d of %d recipients (limit per email: %d)", limit, len(kept), limit))
@@ -146,7 +176,7 @@ func (s *Service) handleEmail(ctx context.Context, n alert.Notification, e routi
 		r.Warnings = append(r.Warnings, fmt.Sprintf("skipped invalid recipient %s", strings.Join(quoteAll(invalid), ", ")))
 	}
 	planned := len(valid) + len(invalid)
-	valid, warnings := s.allowedRecipients(valid)
+	valid, warnings := s.allowedRecipients(valid, nil)
 	r.Warnings = append(r.Warnings, warnings...)
 	r.To = valid
 
@@ -206,20 +236,10 @@ var ErrTestRecipient = errors.New("test emails from editors can only go to your 
 // testRecipientAllowed reports whether a non-admin may send a test to addr:
 // a test carries HTML the caller wrote, so it must not reach strangers.
 func (s *Service) testRecipientAllowed(addr string, c Caller) bool {
-	key := strings.ToLower(addr)
-	if c.Email != "" && key == strings.ToLower(c.Email) {
+	if c.Email != "" && strings.EqualFold(strings.TrimSpace(addr), c.Email) {
 		return true
 	}
-	known := config.SplitAddresses(s.Settings.DefaultRecipients)
-	for _, t := range s.Settings.Templates {
-		known = append(known, config.SplitAddresses(t.Recipients)...)
-	}
-	for _, k := range known {
-		if strings.ToLower(k) == key {
-			return true
-		}
-	}
-	return len(s.Settings.AllowedDomains()) > 0 && s.Settings.DomainAllowed(addr)
+	return s.knownRecipient(addr) || (len(s.Settings.AllowedDomains()) > 0 && s.Settings.DomainAllowed(addr))
 }
 
 // SendTest renders t with sample data and sends it with a [TEST] subject.
@@ -238,7 +258,11 @@ func (s *Service) SendTest(ctx context.Context, t config.Template, to []string, 
 	if len(invalid) > 0 {
 		return history.Entry{}, fmt.Errorf("invalid recipient %s", strings.Join(quoteAll(invalid), ", "))
 	}
-	to, warnings := s.allowedRecipients(valid)
+	// Admins may test to any address (they choose the default recipients
+	// anyway); editors passed testRecipientAllowed above.
+	to, warnings := s.allowedRecipients(valid, func(a string) bool {
+		return c.Admin || (c.Email != "" && strings.EqualFold(a, c.Email))
+	})
 	if len(to) == 0 {
 		return history.Entry{}, fmt.Errorf("no recipients: %s", strings.Join(warnings, "; "))
 	}
@@ -260,14 +284,17 @@ func (s *Service) SendTest(ctx context.Context, t config.Template, to []string, 
 // ErrNotResendable is returned when a log entry has no stored message.
 var ErrNotResendable = errors.New("this email cannot be resent: its body was not kept (it was too large or the log entry is gone)")
 
-// Resend sends the stored message of a log entry again.
-func (s *Service) Resend(ctx context.Context, id string) (history.Entry, error) {
+// Resend sends the stored message of a log entry again, to the recipients
+// that are still allowed. c may resend a test to their own address.
+func (s *Service) Resend(ctx context.Context, id string, c Caller) (history.Entry, error) {
 	old, ok := s.Log.Get(id)
 	if !ok || old.Message == nil {
 		return history.Entry{}, ErrNotResendable
 	}
 	m := *old.Message
-	to, warnings := s.allowedRecipients(m.To)
+	to, warnings := s.allowedRecipients(m.To, func(a string) bool {
+		return c.Admin || (c.Email != "" && strings.EqualFold(a, c.Email))
+	})
 	if len(to) == 0 {
 		return history.Entry{}, fmt.Errorf("no recipients: %s", strings.Join(warnings, "; "))
 	}

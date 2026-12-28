@@ -62,7 +62,7 @@ Callers do not change.
 
 For each planned email:
 
-1. Recipients that are not valid email addresses, or are outside the allowed recipient domains, are skipped and listed as a warning. At most *Max recipients per email* remain. If none is left, the email fails.
+1. Recipients that are not valid email addresses, or are not allowed (outside the allowed recipient domains, or, with none set, not a default or template recipient), are skipped and listed as a warning. At most *Max recipients per email* remain. If none is left, the email fails.
 2. At most *Alerts per email* alerts are listed (default 40, firing first). The rest are counted in `.TruncatedAlerts`; `.FiringCount` and `.ResolvedCount` still count every alert.
 3. If the template fails while rendering, the email is rendered with the built-in template and the error is recorded as a warning, so the alert still reaches people.
 4. If the template has **Resolved-only emails** turned off and every alert in the email is resolved, nothing is sent and the log shows it as skipped.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.7
+
+Changes requested in the Grafana catalog review. First signed release (community signature).
+
+- Alert emails only go to known recipients by default. Until an Admin sets **Allowed recipient domains**, `email_to` labels and webhook `?to=` can only name the default recipients or a saved template's recipients; other addresses are skipped with a warning. Before, an Editor could send an alert email with their own text and links to any address. **If you use `email_to` with other addresses, add their domains to Allowed recipient domains.**
+- **Reconnect with a new token** on the Setup page deletes the service account's old tokens, so only the token in use stays valid.
+- Build with Go 1.26.12 and golang.org/x/net 0.65.0 (known vulnerabilities in older versions).
+- Resend follows the same recipient rules; editors can resend a test sent to their own address.
+
 ## 0.1.6
 
 - Removed **Skip certificate check**. It turned off TLS certificate checks, so anyone on the network between Grafana and the SMTP server could read the SMTP password (gosec G402). Certificates are now always checked.

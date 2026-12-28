@@ -29,7 +29,7 @@ apps:
           #   -----END CERTIFICATE-----
       defaultRecipients: oncall@example.com
       maxAlertsPerEmail: 40
-      allowedRecipientDomains: example.com # empty allows any domain
+      allowedRecipientDomains: example.com # empty: only default and template recipients
       maxRecipientsPerEmail: 50
       maxEmailsPerNotification: 20
       threading: true

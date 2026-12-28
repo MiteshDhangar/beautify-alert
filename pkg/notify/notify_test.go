@@ -40,6 +40,7 @@ func one(labels alert.KV) alert.Notification {
 
 func TestInvalidRecipientsAreSkipped(t *testing.T) {
 	s, f := service()
+	s.Settings.AllowedRecipientDomains = "x.com"
 	res := s.Handle(context.Background(), one(alert.KV{"email_to": "good@x.com, not-an-email"}), routing.Overrides{})
 	e := res.Emails[0]
 	if !e.OK || len(f.sent) != 1 || len(f.sent[0].To) != 1 || f.sent[0].To[0] != "good@x.com" {

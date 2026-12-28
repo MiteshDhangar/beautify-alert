@@ -254,7 +254,7 @@ const AppConfig = ({ plugin }: AppConfigProps) => {
       <FieldSet label="Limits">
         <Field
           label="Allowed recipient domains"
-          description="Every email, alert or test, only goes to addresses in these domains. Separate with commas; list subdomains separately. Leave empty to allow any domain."
+          description="Every email, alert or test, only goes to addresses in these domains. Separate with commas; list subdomains separately. While empty, emails only go to the default recipients and saved templates' recipients, not to other addresses in email_to labels or ?to=."
         >
           <Input
             value={form.allowedRecipientDomains ?? ''}

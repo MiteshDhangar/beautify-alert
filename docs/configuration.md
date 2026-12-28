@@ -52,11 +52,11 @@ How these combine: [routing alerts](routing.md).
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| Allowed recipient domains | Any domain | Every email, alert or test, only goes to addresses in these domains, for example `example.com, example.org`. Subdomains are not included; list each one. Other recipients are skipped with a warning in the delivery log. |
+| Allowed recipient domains | Known recipients only | Every email, alert or test, only goes to addresses in these domains, for example `example.com, example.org`. Subdomains are not included; list each one. Other recipients are skipped with a warning in the delivery log. While this is empty, emails only go to the default recipients and the recipients of saved templates. |
 | Max recipients per email | 50 | Extra recipients are skipped with a warning. Many providers refuse more than 50 to 100 per email. |
 | Max emails per notification | 20 | One Grafana notification becomes one email per template and recipient list. When alerts in one group name more lists than this, the rest are not sent and the delivery log says so. |
 
-Set allowed recipient domains if alert rules are written by people who should not be able to email outside your company: anyone who can edit alert rules can set the `email_to` label.
+Anyone who can edit alert rules can set the `email_to` label or a webhook `?to=`. So that nobody can use the plugin to email arbitrary addresses, only addresses an Admin chose receive email until an Admin sets allowed recipient domains. For example, with default recipients `ops@example.com` and no allowed domains, `email_to=cfo@example.com` is skipped; add `example.com` to the allowed domains to allow it.
 
 ## Template settings
 

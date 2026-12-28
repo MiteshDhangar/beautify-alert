@@ -102,7 +102,10 @@ export const grafanaApi = {
   createServiceAccount: (name: string) =>
     request<{ id: number }>('POST', '/api/serviceaccounts', { name, role: 'Editor', isDisabled: false }),
   createToken: (id: number, name: string) =>
-    request<{ key: string }>('POST', `/api/serviceaccounts/${id}/tokens`, { name }),
+    request<{ id: number; key: string }>('POST', `/api/serviceaccounts/${id}/tokens`, { name }),
+  listTokens: (id: number) =>
+    request<Array<{ id: number; name: string }>>('GET', `/api/serviceaccounts/${id}/tokens`),
+  deleteToken: (id: number, tokenId: number) => request('DELETE', `/api/serviceaccounts/${id}/tokens/${tokenId}`),
   contactPoints: () =>
     request<Array<{ uid: string; name: string; type: string; settings: Record<string, unknown> }>>(
       'GET',
